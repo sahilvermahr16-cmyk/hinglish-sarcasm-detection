@@ -16,6 +16,9 @@
 \newcommand{\sectionbreak}{\needspace{0.25\textheight}}
 \newcommand{\subsectionbreak}{\needspace{0.15\textheight}}
 \usepackage{booktabs,tabularx,array}
+\usepackage{tabularray}
+\usepackage{etoolbox}
+\AtBeginEnvironment{table}{\exhyphenpenalty=10000 \hyphenpenalty=10000 }  % no line break at a hyphen inside tables
 \usepackage{enumitem}
 \usepackage{xcolor}
 \usepackage[hidelinks=false]{hyperref}
@@ -23,6 +26,9 @@
 \usepackage{float}
 
 \definecolor{linkblue}{RGB}{31,78,170}
+\definecolor{rulegray}{RGB}{125,135,150}   % table lines
+\definecolor{bestgreen}{RGB}{0,120,50}     % highlighted results
+\newcommand{\best}[1]{\textbf{\color{bestgreen}#1}}
 \hypersetup{colorlinks=true,linkcolor=linkblue,citecolor=linkblue,urlcolor=linkblue}
 
 \titleformat{\section}{\sffamily\bfseries\large}{\thesection}{0.8em}{}
@@ -35,6 +41,7 @@
 \setlist{nosep,leftmargin=1.3em,topsep=0.2em}
 \captionsetup{font={small,sf},labelfont=bf,skip=4pt,justification=raggedright,singlelinecheck=true}
 \renewcommand{\arraystretch}{1.12}
+\setlength{\intextsep}{9pt plus 2pt minus 2pt} % space above and below each table
 \newcolumntype{L}{>{\raggedright\arraybackslash}X}
 \newcolumntype{R}{>{\raggedleft\arraybackslash}X}
 \newcolumntype{P}[1]{>{\raggedright\arraybackslash}p{#1}}
@@ -48,7 +55,7 @@
 {\sffamily\bfseries\LARGE Report}\\[3pt]
 {\sffamily\large Sarcasm Detection in Code-Mixed Hinglish Headlines with Multilingual Encoders}\\[8pt]
 {\sffamily\small
-Sahil Verma · 6 December 2026\\
+Sahil Verma · 7 December 2026\\
 Code: \url{\repourl}}\\[-4pt]
 \rule{\linewidth}{0.6pt}
 
@@ -62,26 +69,23 @@ This report tests whether multilingual encoder models (XLM-RoBERTa and similar m
 \textbf{Main findings.} On the same Hinglish test set (2,344 headlines):
 \begin{itemize}
   \item All five multilingual encoders I tested score higher than the paper's DistilBERT (macro F1 0.838).
-  \item The best single model, IndicBERT~v2 averaged over 3 training seeds, reaches 0.891.
+  \item Among single models (each averaged over 3 training seeds), IndicBERT~v2 has the highest test F1, 0.891. On the validation (OOF) data, mDeBERTa-v3 and IndicBERT~v2 are tied (0.878).
   \item The final system averages three models (mDeBERTa-v3, IndicBERT~v2, XLM-R), each trained with 3 seeds, and uses a decision threshold of 0.33 chosen on validation data. It reaches \textbf{macro F1 0.904} (95\% confidence interval 0.892--0.915). This is 6.5 points above the paper's DistilBERT and 30 points above the best LLM (0.60).
   \item The two-stage training used in the paper (English headlines first, then Hinglish) matters: without the English stage, F1 drops by 5--9 points.
-  \item Compared with the paper, the number of sarcastic headlines that the model misses falls from 263 to 123.
+  \item Compared with the paper's DistilBERT, the model misses 123 of the 1,172 sarcastic headlines instead of 263, and makes 226 errors in total instead of 378 (Table~\ref{tab:errors}).
 \end{itemize}
 
 \begin{table}[H]
 \centering\small
-\caption{Main results on the Hinglish test set (2,344 headlines). Macro F1 is the average of the F1 of the two classes.}
-\begin{tabular}{lrr}
-\toprule
+\caption{Main results on the Hinglish test set (2,344 headlines). Macro F1 is the average of the F1 of the two classes.}\label{tab:main}
+\begin{tblr}{colspec={lrr}, hlines={0.5pt,rulegray}, vlines={0.5pt,rulegray}, row{1}={font=\bfseries}, rowsep=1.5pt}
 System & Macro F1 & Accuracy \\
-\midrule
 Best LLM in the paper (Llama 3.1, few-shot)~\cite{paper} & 0.600 & 0.623 \\
 DistilBERT in the paper~\cite{paper} & 0.838 & 0.839 \\
 DistilBERT, my run of the same model & 0.831 & 0.831 \\
-Best single model: IndicBERT~v2 (3 seeds) & 0.891 & 0.891 \\
-\textbf{Ensemble: mDeBERTa-v3 + IndicBERT~v2 + XLM-R (3 seeds each)} & \textbf{0.904} & \textbf{0.904} \\
-\bottomrule
-\end{tabular}
+Single model with the highest test F1: IndicBERT~v2 (3 seeds) & 0.891 & 0.891 \\
+\textbf{Ensemble: mDeBERTa-v3 + IndicBERT~v2 + XLM-R (3 seeds each)} & \best{0.904} & \best{0.904} \\
+\end{tblr}
 \end{table}
 
 The work was done in steps: check and clean the data (Section~\ref{sec:data}); rerun the paper's DistilBERT as a check of my code (Section~\ref{sec:baseline}); train five multilingual models with one shared method (Sections~\ref{sec:method} and~\ref{sec:stepd}); tune the best three (Section~\ref{sec:stepe}); and combine them (Section~\ref{sec:ensemble}). Section~\ref{sec:limits} lists what I did differently from the paper and what I did not try.
@@ -90,7 +94,7 @@ The work was done in steps: check and clean the data (Section~\ref{sec:data}); r
 \section{Data}\label{sec:data}
 
 \subsection{Source}
-The data is the release of the paper on Hugging Face~\cite{dataset}. It has three files. Every row has an English news headline (\texttt{headline}) and a label (\texttt{is\_sarcastic}: 1 = sarcastic, 0 = not). The two Hinglish files also have \texttt{cm\_headline}, the code-mixed version, which the authors generated with an LLM~\cite{paper}. It mixes English words in Roman script with Hindi in Devanagari, for example:
+The data is the release of the paper on Hugging Face~\cite{dataset}. It has three files. Every row has an English news headline (\texttt{headline}) and a label (\texttt{is\_sarcastic}: 1 = sarcastic, 0 = not). The two Hinglish files also have \texttt{cm\_headline}, the code-mixed version, which the authors generated from the English headline with an LLM (Gemini 2.5 Pro)~\cite{paper}. It mixes English words in Roman script with Hindi in Devanagari, for example:
 
 \begin{center}\small
 \textit{isis recruiter popular high schooler} \dev{से एक बार बात करने के लिए} \textit{excited} \dev{है}\\
@@ -100,15 +104,12 @@ The data is the release of the paper on Hugging Face~\cite{dataset}. It has thre
 \begin{table}[H]
 \centering\small
 \caption{The three data files, before cleaning. All are balanced between the two labels.}
-\begin{tabularx}{\linewidth}{lrlL}
-\toprule
+\begin{tblr}{colspec={lrlX[l]}, width=\linewidth, hlines={0.5pt,rulegray}, vlines={0.5pt,rulegray}, row{1}={font=\bfseries}, rowsep=1.5pt}
 File & Rows & Text used & Role in this work \\
-\midrule
 \texttt{training\_data\_english.xlsx} & 18,760 & \texttt{headline} (English) & Stage 1 training (English) \\
 \texttt{fine-tuning\_data\_hinglish.xlsx} & 2,342 & \texttt{cm\_headline} & Stage 2 training and 5-fold validation \\
 \texttt{testing\_data\_hinglish.xlsx} & 2,344 & \texttt{cm\_headline} & Final test only \\
-\bottomrule
-\end{tabularx}
+\end{tblr}
 \end{table}
 
 \subsection{Checks}
@@ -117,7 +118,7 @@ Before training, I checked every file for missing values, duplicates, headlines 
   \item One Hinglish row in the fine-tuning file has an empty \texttt{cm\_headline}.
   \item Duplicates: 70 in the English file, 1 in the fine-tuning file, none in the test file. No duplicate has two different labels.
   \item Overlaps: 16 English headlines and 8 fine-tuning headlines also appear in the test file; 11 English headlines also appear in the fine-tuning file. A model must not be scored on a headline it was trained on, so these rows are a leak.
-  \item Broken characters (``mojibake'', for example a curly quote stored as \texttt{â€™}): 196 texts across the three files.
+  \item Broken characters (``mojibake'', for example a curly quote stored as \texttt{â€™}) in all three files.
   \item Script mix: on average about a third of the letters in a Hinglish headline are Devanagari. 2,288 of the 2,344 test headlines contain some Devanagari. 47 test headlines (and 40 fine-tuning headlines) were left untranslated, so their \texttt{cm\_headline} is the English headline.
   \item Length: about 12 words on average, 95\% of headlines have 20 words or fewer, the longest has 35 words.
 \end{itemize}
@@ -125,7 +126,7 @@ Before training, I checked every file for missing values, duplicates, headlines 
 \subsection{Cleaning}
 \textbf{What I changed and why.}
 \begin{itemize}
-  \item \textbf{Text, in all three files:} broken characters were repaired with the \texttt{ftfy} library~\cite{ftfy}, and repeated spaces were reduced to one. The same rule is applied to every file, so the same headline looks the same everywhere. This changed 196 texts; I checked a random sample of 20 by hand, and Devanagari text was never changed.
+  \item \textbf{Text, in all three files:} broken characters were repaired with the \texttt{ftfy} library~\cite{ftfy}, and repeated spaces were reduced to one. The same rule is applied to every file, so the same headline looks the same everywhere. This changed 196 texts (all listed in \texttt{results/ftfy\_changes.csv}); in none of them was a Devanagari letter changed.
   \item \textbf{Rows, only in the two training files:} I removed empty texts, duplicates, and headlines that also appear in the test file. From the English file I also removed headlines that appear in the Hinglish fine-tuning file, because every fine-tuning row is used once as validation data (Section~\ref{sec:protocol}).
   \item \textbf{Test file:} no row was removed. It is the paper's test set, so the numbers can be compared directly.
 \end{itemize}
@@ -135,20 +136,16 @@ Before training, I checked every file for missing values, duplicates, headlines 
 \begin{table}[H]
 \centering\small
 \caption{Rows after each cleaning step. The script \texttt{src/prepare\_data.py} writes this log to \texttt{results/data\_cleaning\_log.csv}.}
-\begin{tabular}{lrrr}
-\toprule
+\begin{tblr}{colspec={X[l]rrr}, width=\linewidth, hlines={0.5pt,rulegray}, vlines={0.5pt,rulegray}, row{1}={font=\bfseries}, rowsep=1.5pt}
 Step & English train & Hinglish fine-tuning & Hinglish test \\
-\midrule
 Raw file & 18,760 & 2,342 & 2,344 \\
 Drop empty text & 18,760 & 2,341 & -- \\
 Drop duplicates & 18,690 & 2,340 & -- \\
 Drop headlines that are also in the test file & 18,674 & 2,332 & -- \\
 Drop headlines that are also in the fine-tuning file & 18,665 & -- & -- \\
-\midrule
 Final rows & 18,665 & 2,332 & 2,344 \\
 Labels: not sarcastic / sarcastic & 9,353 / 9,312 & 1,168 / 1,164 & 1,172 / 1,172 \\
-\bottomrule
-\end{tabular}
+\end{tblr}
 \end{table}
 
 \textbf{Folds.} The 2,332 fine-tuning rows were split into 5 folds of 466--467 rows with a stratified split (\texttt{random\_state = 42}), so every fold has the same share of sarcastic headlines.
@@ -157,16 +154,16 @@ Labels: not sarcastic / sarcastic & 9,353 / 9,312 & 1,168 / 1,164 & 1,172 / 1,17
 \section{The paper's baseline and my rerun}\label{sec:baseline}
 
 \subsection{What the paper did}
-The paper fine-tunes DistilBERT-base-uncased~\cite{distilbert} in two stages: first on the English headlines, then on the Hinglish fine-tuning headlines. It reports batch size 32, AdamW, learning rate $10^{-3}$, 100 epochs and binary cross-entropy loss, with settings chosen by 5-fold cross-validation on the English data. On the test set it reaches accuracy 0.8387 and F1 0.84 (confusion matrix: TP 909, FN 263, FP 115, TN 1057, which gives macro F1 0.838). The best LLM, Llama~3.1 with few-shot prompts, reaches accuracy 0.6229 and F1 0.60.
+Majumder and Sen~\cite{paper} fine-tune DistilBERT-base-uncased~\cite{distilbert} in two stages: first on the English headlines, then on the Hinglish fine-tuning headlines. They report batch size 32, AdamW, learning rate $10^{-3}$, 100 epochs and binary cross-entropy loss, with settings chosen by 5-fold cross-validation on the English data. On the test set their model reaches accuracy 0.8387 and F1 0.84 (confusion matrix: TP 909, FN 263, FP 115, TN 1057, which gives macro F1 0.838). The best LLM, Llama~3.1 with few-shot prompts, reaches accuracy 0.6229 and F1 0.60.
 
 \subsection{Why an English-only tokenizer is a problem here}
-DistilBERT-base-uncased lower-cases the text and removes accents before it splits the text into tokens. In Unicode, most Devanagari vowel signs are marked as combining marks, the same type as accents, so this step deletes them:
+DistilBERT-base-uncased lower-cases the text and removes accents before it splits the text into tokens. In Unicode, several Devanagari signs, for example the vowel signs at the end of \dev{से} and \dev{है}, have the same type as accents (non-spacing marks), so this step deletes them:
 
 \begin{center}\small
-\begin{tabular}{ll}
+\begin{tblr}{colspec={ll}, hlines={0.5pt,rulegray}, vlines={0.5pt,rulegray}, column{1}={font=\bfseries}, rowsep=1.5pt}
 Original & \dev{से एक बार बात करने के लिए} excited \dev{है} \\
 After the uncased normalizer & \dev{स एक बार बात करन क लिए} excited \dev{ह} \\
-\end{tabular}
+\end{tblr}
 \end{center}
 
 Here \dev{से} becomes \dev{स}, \dev{करने} becomes \dev{करन} and \dev{है} becomes \dev{ह}. I checked the whole test set: in 2,206 of the 2,344 Hinglish headlines (94\%), this step removes characters, so the model never sees the full Hindi words. XLM-R, mDeBERTa-v3 and MuRIL are cased models, and their tokenizers keep these characters. This is one reason to expect multilingual models to do better.
@@ -174,7 +171,7 @@ Here \dev{से} becomes \dev{स}, \dev{करने} becomes \dev{करन} 
 \subsection{My rerun of DistilBERT}
 I first ran the same model with my code, to check the code before comparing new models. I kept the two-stage scheme but used standard fine-tuning settings (Section~\ref{sec:settings}): learning rate $2\times10^{-5}$, 2 epochs on English and 3 on Hinglish. I did not use the paper's learning rate $10^{-3}$ and 100 epochs: this learning rate is far above the usual range of $2\times10^{-5}$ to $5\times10^{-5}$ for fine-tuning a full transformer~\cite{bert,sun2019}, and 100 epochs for every model was not possible on my hardware.
 
-My run reaches \textbf{test macro F1 0.831} (accuracy 0.831), against 0.838 in the paper. The gap of 0.7 points is smaller than the spread between my validation folds (standard deviation 1.7 points). So my code reproduces the paper's level, and the comparisons below are fair.
+My run reaches \textbf{test macro F1 0.831} (accuracy 0.831), against 0.838 in the paper. The gap of 0.7 points is smaller than the spread between my validation folds (standard deviation 1.7 points). So my code gives a result close to the paper's.
 
 % =====================================================================
 \section{Method}\label{sec:method}
@@ -185,19 +182,15 @@ I chose five multilingual encoders of base size. All of them can read Hindi, and
 \begin{table}[H]
 \centering\small
 \caption{Models compared. All are pre-trained encoders from Hugging Face; none is an LLM.}
-\begin{tabularx}{\linewidth}{P{5.2cm}LP{3.2cm}}
-\toprule
+\begin{tblr}{colspec={Q[l,wd=5.2cm]X[l]Q[l,wd=3.2cm]}, width=\linewidth, hlines={0.5pt,rulegray}, vlines={0.5pt,rulegray}, row{1}={font=\bfseries}, rowsep=1.5pt}
 Model (Hugging Face name) & Why it was chosen & Paper \\
-\midrule
 XLM-R base \newline \footnotesize\texttt{xlm-roberta-base} & Widely used multilingual encoder; trained on 100 languages including Hindi & Conneau et al., ACL 2020~\cite{xlmr} \\
 MuRIL \newline \footnotesize\texttt{google/muril-base-cased} & Trained on Indian languages, including Romanised (transliterated) text & Khanuja et al., 2021~\cite{muril} \\
 HingRoBERTa-Mixed \newline \footnotesize\texttt{l3cube-pune/hing-roberta-mixed} & XLM-R trained further on Hinglish in both Roman and Devanagari script, like our data & Nayak \& Joshi, 2022~\cite{hingbert} \\
 mDeBERTa-v3 base \newline \footnotesize\texttt{microsoft/mdeberta-v3-base} & Stronger multilingual encoder; reported above XLM-R base on cross-lingual benchmarks & He et al., ICLR 2023~\cite{deberta} \\
 IndicBERT v2 \newline \footnotesize\texttt{ai4bharat/IndicBERTv2-MLM-only} & Recent model trained on a large corpus of Indian languages & Doddapaneni et al., ACL 2023~\cite{indicbert} \\
-\midrule
-DistilBERT \newline \footnotesize\texttt{distilbert-base-uncased} & The paper's model, as a reference & Sanh et al., 2019~\cite{distilbert} \\
-\bottomrule
-\end{tabularx}
+DistilBERT \newline \footnotesize\texttt{distilbert-base-uncased} & The model used by Majumder and Sen~\cite{paper}, as a reference & Sanh et al., 2019~\cite{distilbert} \\
+\end{tblr}
 \end{table}
 
 \subsection{Two-stage training}
@@ -206,11 +199,11 @@ Every model is trained the way the paper trains DistilBERT:
   \item \textbf{Stage 1 (English):} fine-tune the pre-trained model on all 18,665 English headlines. The model learns what a sarcastic headline looks like from a large set.
   \item \textbf{Stage 2 (Hinglish):} start from the Stage 1 model and fine-tune on the Hinglish headlines, once for each of the 5 folds (next section).
 \end{enumerate}
-The Hinglish data is small (about 1,860 training rows per fold), so the English stage gives the model much more data to learn from. Section~\ref{sec:e2} shows that this stage matters.
+The Hinglish data is small (about 1,865 training rows per fold), so the English stage gives the model much more data to learn from. Section~\ref{sec:e2} shows that this stage matters.
 
 \subsection{Validation protocol}\label{sec:protocol}
 \begin{itemize}
-  \item \textbf{5-fold cross-validation on the Hinglish fine-tuning data.} For each fold $k$, the model is trained on the other 4 folds and then predicts fold $k$. After 5 runs, every fine-tuning headline has one prediction from a model that never saw it. These are the \emph{out-of-fold} (OOF) predictions. I report the mean and standard deviation of the 5 fold F1 scores~\cite{kohavi}.
+  \item \textbf{5-fold cross-validation on the Hinglish fine-tuning data.} For each fold $k$, the model is trained on the other 4 folds and then predicts fold $k$. After 5 runs, every fine-tuning headline has one prediction from a model that never saw it. These are the \emph{out-of-fold} (OOF) predictions. I report the mean and standard deviation of the 5 fold F1 scores~\cite{kohavi}. In the tables, \emph{5-fold F1} is this mean, and \emph{OOF F1} is one F1 computed over all 2,332 OOF predictions at once; the two are almost the same.
   \item \textbf{Every decision uses OOF predictions only:} the ranking of models, the learning rate, the decision threshold and the way to combine models. Choosing settings on the test set would make the test score too optimistic~\cite{cawley}. The test score of every run was saved for the record, but it was never used to choose anything.
   \item \textbf{Test predictions:} each of the 5 fold models predicts the whole test set, and the 5 probabilities are averaged.
   \item \textbf{Metric:} macro F1, as in the paper (the paper's F1 matches the macro F1 of its confusion matrix), and accuracy.
@@ -220,24 +213,21 @@ The Hinglish data is small (about 1,860 training rows per fold), so the English 
 \begin{table}[H]
 \centering\small
 \caption{Training settings, the same for every model (stored in \texttt{configs/config.yaml}).}
-\begin{tabularx}{\linewidth}{lP{3.5cm}L}
-\toprule
+\begin{tblr}{colspec={lQ[l,wd=3.5cm]X[l]}, width=\linewidth, hlines={0.5pt,rulegray}, vlines={0.5pt,rulegray}, row{1}={font=\bfseries}, rowsep=1.5pt}
 Setting & Value & Why \\
-\midrule
-Maximum length & 64 tokens & The longest headline has 35 words; 64 tokens cover every headline \\
+Maximum length & 64 tokens & Headlines are short: 95\% of the Hinglish headlines have 20 words or fewer \\
 Batch size & 16 & Standard value~\cite{bert}; fits the GPUs I had \\
 Optimizer & AdamW, linear decay, no warm-up & Default of the Hugging Face Trainer \\
 Learning rate & $2\times10^{-5}$ (tuned in Section~\ref{sec:e1}) & Inside the usual range for fine-tuning~\cite{bert} \\
 Epochs & 2 (English), 3 (Hinglish) & Inside the usual range of 2--4~\cite{bert}; the English set is 8 times larger, so fewer passes are enough \\
 Loss & Cross-entropy, 2 outputs & Equivalent to the paper's binary cross-entropy with 1 output \\
 Precision & Mixed (fp16) on the GPU & Less memory, faster \\
-Seed & 42 (and 7, 123 in Section~\ref{sec:e3}) & Same seed gives the same run \\
-\bottomrule
-\end{tabularx}
+Seed & 42 (and 7, 123 in Section~\ref{sec:e3}) & Fixes the data order and the starting values of the new output layer \\
+\end{tblr}
 \end{table}
 
 \subsection{Hardware}
-DistilBERT was trained on my laptop (NVIDIA RTX 2050, 4~GB), in about 7 minutes. The multilingual models did not fit in 4~GB: training with AdamW needs about 16 bytes per parameter (weights, gradients and two optimizer states), so XLM-R base with about 278 million parameters needs about 4.4~GB. I therefore trained them on a free NVIDIA T4 GPU (16~GB), on Google Colab (Section~\ref{sec:stepd}) and on Kaggle (Section~\ref{sec:stepe}). Kaggle gives two GPUs; I used only one, so the batch size stays 16 as in every other run. A run takes 9--13 minutes on a T4. The code and the library versions are the same everywhere (\texttt{transformers} 5.25.0, \texttt{datasets} 5.2.0, \texttt{accelerate} 1.16.0).
+DistilBERT was trained on my laptop (NVIDIA RTX 2050, 4~GB). The multilingual models did not fit in 4~GB: training with AdamW needs about 16 bytes per parameter (weights, gradients and two optimizer states), so XLM-R base with about 278 million parameters needs about 4.4~GB. I therefore trained them on a free NVIDIA T4 GPU (16~GB), on Google Colab (Section~\ref{sec:stepd}) and on Kaggle (Section~\ref{sec:stepe}). Kaggle gives two GPUs; I used only one, so the batch size stays 16 as in every other run. The same code was used on all three machines.
 
 % =====================================================================
 \section{Comparing the models}\label{sec:stepd}
@@ -246,28 +236,24 @@ All six models were trained with the settings above (learning rate $2\times10^{-
 
 \begin{table}[H]
 \centering\small
-\caption{Model comparison, one run each. 5-fold F1 is on the Hinglish fine-tuning data (mean $\pm$ standard deviation over the folds); test F1 and accuracy are on the test set.}
-\begin{tabular}{lccc}
-\toprule
+\caption{First comparison, one run each (learning rate $2\times10^{-5}$, seed 42). 5-fold F1 is on the Hinglish fine-tuning data (mean $\pm$ standard deviation over the folds) and is used to choose models; test F1 and accuracy are on the test set and are only reported.}
+\begin{tblr}{colspec={lccc}, hlines={0.5pt,rulegray}, vlines={0.5pt,rulegray}, row{1}={font=\bfseries}, rowsep=1.5pt}
 Model & 5-fold F1 & Test macro F1 & Test accuracy \\
-\midrule
 DistilBERT (paper's model, my run) & 0.823 $\pm$ 0.017 & 0.831 & 0.831 \\
 MuRIL & 0.859 $\pm$ 0.025 & 0.846 & 0.847 \\
 HingRoBERTa-Mixed & 0.861 $\pm$ 0.018 & 0.870 & 0.870 \\
 XLM-R base & 0.862 $\pm$ 0.020 & 0.868 & 0.868 \\
 IndicBERT v2 & 0.864 $\pm$ 0.012 & 0.874 & 0.874 \\
-mDeBERTa-v3 base & \textbf{0.880 $\pm$ 0.011} & 0.875 & 0.875 \\
-\midrule
+mDeBERTa-v3 base & \best{0.880 $\pm$ 0.011} & 0.875 & 0.875 \\
 Paper: DistilBERT / best LLM & -- & 0.838 / 0.600 & 0.839 / 0.623 \\
-\bottomrule
-\end{tabular}
+\end{tblr}
 \end{table}
 
 \textbf{What this shows.}
 \begin{itemize}
-  \item Every multilingual model is better than DistilBERT, by 3.6 to 5.7 points in 5-fold F1, and every one is above the paper's DistilBERT on the test set.
-  \item mDeBERTa-v3 is the best and the most stable across folds.
-  \item The three best models by 5-fold F1 are mDeBERTa-v3, IndicBERT~v2 and XLM-R. XLM-R and HingRoBERTa-Mixed are almost tied (0.8615 against 0.8606). I kept XLM-R by the rule, and because HingRoBERTa-Mixed is built from XLM-R, so the two would add little variety to an ensemble.
+  \item In 5-fold F1, every multilingual model is better than DistilBERT, by 3.6 to 5.7 points. On the test set, every one is above the paper's DistilBERT (0.838), but MuRIL only by 0.8 points (0.846).
+  \item In this first comparison, mDeBERTa-v3 has the highest 5-fold F1 and the smallest spread across folds.
+  \item The three best models by 5-fold F1 are mDeBERTa-v3, IndicBERT~v2 and XLM-R, and these three were tuned further. They were chosen by 5-fold F1, not by test F1. XLM-R is only just ahead of HingRoBERTa-Mixed (0.8615 against 0.8606); on the test set HingRoBERTa-Mixed is slightly higher (0.870 against 0.868), but the test set was not used to choose.
 \end{itemize}
 
 % =====================================================================
@@ -278,16 +264,13 @@ I tried three learning rates from the usual range~\cite{bert}: $1\times10^{-5}$,
 
 \begin{table}[H]
 \centering\small
-\caption{5-fold F1 (mean $\pm$ standard deviation) for each learning rate. Bold: chosen value.}
-\begin{tabular}{lcccc}
-\toprule
+\caption{5-fold F1 (mean $\pm$ standard deviation) for each learning rate. Green: chosen value.}
+\begin{tblr}{colspec={lcccc}, hlines={0.5pt,rulegray}, vlines={0.5pt,rulegray}, row{1}={font=\bfseries}, rowsep=1.5pt}
 Model & $1\times10^{-5}$ & $2\times10^{-5}$ & $3\times10^{-5}$ & Chosen \\
-\midrule
-mDeBERTa-v3 & 0.862 $\pm$ 0.014 & \textbf{0.880 $\pm$ 0.011} & 0.879 $\pm$ 0.024 & $2\times10^{-5}$ \\
-IndicBERT v2 & 0.851 $\pm$ 0.020 & 0.864 $\pm$ 0.012 & \textbf{0.870 $\pm$ 0.014} & $3\times10^{-5}$ \\
-XLM-R & 0.860 $\pm$ 0.016 & \textbf{0.862 $\pm$ 0.020} & 0.855 $\pm$ 0.020 & $2\times10^{-5}$ \\
-\bottomrule
-\end{tabular}
+mDeBERTa-v3 & 0.862 $\pm$ 0.014 & \best{0.880 $\pm$ 0.011} & 0.879 $\pm$ 0.024 & $2\times10^{-5}$ \\
+IndicBERT v2 & 0.851 $\pm$ 0.020 & 0.864 $\pm$ 0.012 & \best{0.870 $\pm$ 0.014} & $3\times10^{-5}$ \\
+XLM-R & 0.860 $\pm$ 0.016 & \best{0.862 $\pm$ 0.020} & 0.855 $\pm$ 0.020 & $2\times10^{-5}$ \\
+\end{tblr}
 \end{table}
 
 For mDeBERTa-v3, $2\times10^{-5}$ and $3\times10^{-5}$ give almost the same mean, but $3\times10^{-5}$ is much less stable (its folds range from 0.849 to 0.914), so I kept $2\times10^{-5}$. For XLM-R the three values differ by less than the fold-to-fold spread.
@@ -298,20 +281,16 @@ To test the paper's two-stage idea, I trained each model on the Hinglish data on
 \begin{table}[H]
 \centering\small
 \caption{With and without the English stage (seed 42).}
-\begin{tabular}{lcccc}
-\toprule
-& \multicolumn{2}{c}{5-fold F1} & \multicolumn{2}{c}{Test macro F1} \\
-\cmidrule(lr){2-3}\cmidrule(lr){4-5}
-Model & English $\rightarrow$ Hinglish & Hinglish only & English $\rightarrow$ Hinglish & Hinglish only \\
-\midrule
+\begin{tblr}{colspec={lcccc}, hlines={0.5pt,rulegray}, vlines={0.5pt,rulegray}, row{1-2}={font=\bfseries}, rowsep=1.5pt}
+\SetCell[r=2]{l,m} Model & \SetCell[c=2]{c} 5-fold F1 & & \SetCell[c=2]{c} Test macro F1 & \\
+ & English $\rightarrow$ Hinglish & Hinglish only & English $\rightarrow$ Hinglish & Hinglish only \\
 mDeBERTa-v3 & 0.880 & 0.809 ($-7.1$) & 0.875 & 0.822 \\
 IndicBERT v2 & 0.870 & 0.822 ($-4.8$) & 0.882 & 0.800 \\
 XLM-R & 0.862 & 0.767 ($-9.4$) & 0.868 & 0.789 \\
-\bottomrule
-\end{tabular}
+\end{tblr}
 \end{table}
 
-All three models lose 5 to 9 points without the English stage. The Hinglish data alone (about 1,860 rows per fold) is not enough; the English headlines teach the model what sarcasm in a headline looks like. This supports the sequential fine-tuning of the paper.
+All three models lose 5 to 9 points without the English stage. The Hinglish data alone (about 1,865 rows per fold) is not enough; the English headlines teach the model what sarcasm in a headline looks like. This supports the sequential fine-tuning of the paper.
 
 \subsection{Random seeds}\label{sec:e3}
 The seed fixes the random parts of training: the order of the data and the starting values of the new output layer. One run can be lucky or unlucky~\cite{reimers,dodge}, so I trained each model again with seeds 7 and 123, at its chosen learning rate.
@@ -319,22 +298,35 @@ The seed fixes the random parts of training: the order of the data and the start
 \begin{table}[H]
 \centering\small
 \caption{5-fold F1 over three seeds, and the F1 of the OOF predictions when the probabilities of the three seeds are averaged.}
-\begin{tabular}{lccccc}
-\toprule
+\begin{tblr}{colspec={lccccc}, hlines={0.5pt,rulegray}, vlines={0.5pt,rulegray}, row{1}={font=\bfseries}, rowsep=1.5pt}
 Model & Seed 42 & Seed 7 & Seed 123 & Mean $\pm$ SD & 3 seeds averaged \\
-\midrule
 mDeBERTa-v3 ($2\times10^{-5}$) & 0.880 & 0.878 & 0.865 & 0.874 $\pm$ 0.008 & 0.878 \\
 IndicBERT v2 ($3\times10^{-5}$) & 0.870 & 0.872 & 0.871 & 0.871 $\pm$ 0.001 & 0.878 \\
 XLM-R ($2\times10^{-5}$) & 0.862 & 0.864 & 0.851 & 0.859 $\pm$ 0.007 & 0.869 \\
-\bottomrule
-\end{tabular}
+\end{tblr}
 \end{table}
 
 \begin{itemize}
-  \item Seed 42 was a lucky seed for mDeBERTa-v3. Over three seeds, mDeBERTa-v3 and IndicBERT~v2 are almost equal.
+  \item For mDeBERTa-v3, seed 42 was the best of the three seeds. Over three seeds, mDeBERTa-v3 and IndicBERT~v2 are almost equal.
   \item IndicBERT~v2 is very stable across seeds (standard deviation 0.001).
   \item Averaging the probabilities of the three seeds helps every model, by 0.4 to 1.0 points. This is known as a deep ensemble~\cite{deepens}. From here on, each model means the average of its three seeds.
 \end{itemize}
+
+\textbf{The three models before and after tuning.} Table~\ref{tab:stages} puts the two stages side by side, so it is clear which number the text means.
+
+\begin{table}[H]
+\centering\small
+\caption{The three chosen models at each stage. \emph{First comparison}: one run, learning rate $2\times10^{-5}$, seed 42 (Section~\ref{sec:stepd}). \emph{After tuning}: the chosen learning rate and the average of 3 seeds (Sections~\ref{sec:e1} and~\ref{sec:e3}). The validation columns were used for every choice; the test columns were not.}\label{tab:stages}
+\begin{tblr}{colspec={lcccc}, hlines={0.5pt,rulegray}, vlines={0.5pt,rulegray}, row{1-2}={font=\bfseries}, rowsep=1.5pt}
+\SetCell[r=2]{l,m} Model & \SetCell[c=2]{c} First comparison & & \SetCell[c=2]{c} After tuning (3 seeds) & \\
+ & 5-fold F1 (validation) & Test F1 & OOF F1 (validation) & Test F1 \\
+mDeBERTa-v3 & \best{0.880} & 0.875 & \best{0.878} & 0.871 \\
+IndicBERT v2 & 0.864 & 0.874 & \best{0.878} & \best{0.891} \\
+XLM-R & 0.862 & 0.868 & 0.869 & 0.852 \\
+\end{tblr}
+\end{table}
+
+On the validation data, mDeBERTa-v3 is first in the first comparison, and after tuning it is tied with IndicBERT~v2. On the test set, IndicBERT~v2 is clearly ahead after tuning (0.891 against 0.871). For this reason the report calls IndicBERT~v2 \emph{the single model with the highest test F1}, not simply the best model.
 
 % =====================================================================
 \section{Combining the models (ensemble)}\label{sec:ensemble}
@@ -346,39 +338,33 @@ The final prediction for a headline is an average of probabilities at three leve
   \item inside one model: the 3 seeds (Section~\ref{sec:e3});
   \item across models: mDeBERTa-v3, IndicBERT~v2 and XLM-R.
 \end{enumerate}
-In total this averages 3 models $\times$ 3 seeds $\times$ 5 folds = 45 trained networks. Averaging predicted probabilities is called soft voting; using OOF predictions to decide how to combine models is the idea of stacking~\cite{wolpert}. The headline is called sarcastic if the averaged probability is above a threshold. No model is trained again in this step; it uses the saved predictions (\texttt{src/ensemble.py}).
+In total this averages 3 models $\times$ 3 seeds $\times$ 5 folds = 45 trained networks. Averaging predicted probabilities is called soft voting. The headline is called sarcastic if the averaged probability is above a threshold. No model is trained again in this step; it uses the saved predictions (\texttt{src/ensemble.py}).
 
 \subsection{Three options, chosen on OOF predictions}
 \begin{table}[H]
 \centering\small
 \caption{Ways to combine the three models, scored on the 2,332 OOF predictions.}
-\begin{tabularx}{\linewidth}{Lccc}
-\toprule
+\begin{tblr}{colspec={X[l]ccc}, width=\linewidth, hlines={0.5pt,rulegray}, vlines={0.5pt,rulegray}, row{1}={font=\bfseries}, rowsep=1.5pt}
 Option & Weights (mDeBERTa / IndicBERT / XLM-R) & Threshold & OOF F1 \\
-\midrule
 (a) Simple average & 1/3, 1/3, 1/3 & 0.50 & 0.889 \\
-\textbf{(b) Simple average, tuned threshold (chosen)} & 1/3, 1/3, 1/3 & \textbf{0.33} & \textbf{0.902} \\
+\textbf{(b) Simple average, tuned threshold (chosen)} & 1/3, 1/3, 1/3 & \best{0.33} & \best{0.902} \\
 (c) Weighted average, tuned threshold & 0.4, 0.3, 0.3 & 0.35 & 0.902 \\
-\bottomrule
-\end{tabularx}
+\end{tblr}
 \end{table}
 
 \textbf{Rule fixed before looking at the result:} take the simplest option whose OOF F1 is within 0.002 of the best one. Tuning many settings on 2,332 rows can fit noise. Option (c) is better than (b) by only 0.0004, so option (b) was chosen.
 
-\textbf{Why the threshold moved to 0.33.} The threshold was found by trying every value from 0.30 to 0.70 in steps of 0.01 on the OOF predictions and keeping the one with the highest F1~\cite{lipton}. At 0.5, the models miss many sarcastic headlines: their probability is often around 0.35--0.45 for headlines that are sarcastic. A lower threshold balances the two kinds of error:
+\textbf{Why the threshold moved to 0.33.} The threshold was found by trying every value from 0.30 to 0.70 in steps of 0.01 on the OOF predictions and keeping the one with the highest F1~\cite{lipton}. At 0.5, the average misses 194 sarcastic headlines but wrongly flags only 65 non-sarcastic ones. A lower threshold balances the two kinds of error:
 
 \begin{table}[H]
 \centering\small
 \caption{Simple average of the three models on the OOF predictions, for several thresholds. FN: sarcastic headlines that were missed. FP: non-sarcastic headlines called sarcastic.}
-\begin{tabular}{lcccccccc}
-\toprule
-Threshold & 0.30 & \textbf{0.33} & 0.35 & 0.40 & 0.45 & 0.50 & 0.60 & 0.70 \\
-\midrule
-OOF F1 & 0.900 & \textbf{0.902} & 0.899 & 0.900 & 0.895 & 0.889 & 0.874 & 0.859 \\
+\begin{tblr}{colspec={lcccccccc}, hlines={0.5pt,rulegray}, vlines={0.5pt,rulegray}, row{1}={font=\bfseries}, rowsep=1.5pt}
+Threshold & 0.30 & \best{0.33} & 0.35 & 0.40 & 0.45 & 0.50 & 0.60 & 0.70 \\
+OOF F1 & 0.900 & \best{0.902} & 0.899 & 0.900 & 0.895 & 0.889 & 0.874 & 0.859 \\
 FN & 120 & 126 & 137 & 149 & 169 & 194 & 239 & 284 \\
 FP & 114 & 103 & 98 & 84 & 75 & 65 & 53 & 41 \\
-\bottomrule
-\end{tabular}
+\end{tblr}
 \end{table}
 
 The F1 is almost flat between 0.30 and 0.40, so the exact value 0.33 is not critical; the important point is that 0.5 is too high for these models.
@@ -389,43 +375,40 @@ The chosen option was applied to the test set once.
 \begin{table}[H]
 \centering\small
 \caption{Test results. The 95\% confidence interval (CI) comes from 1,000 bootstrap resamples of the test set~\cite{efron}. The last column leaves out the 47 untranslated test headlines.}
-\begin{tabular}{lcccc}
-\toprule
+\begin{tblr}{colspec={lcccc}, hlines={0.5pt,rulegray}, vlines={0.5pt,rulegray}, row{1}={font=\bfseries}, rowsep=1.5pt}
 System & Macro F1 & Accuracy & 95\% CI of F1 & F1 without the 47 \\
-\midrule
 DistilBERT (my run, threshold 0.5) & 0.831 & 0.831 & 0.816--0.846 & 0.829 \\
 XLM-R (3 seeds, threshold 0.5) & 0.852 & 0.853 & 0.837--0.866 & 0.851 \\
 mDeBERTa-v3 (3 seeds, threshold 0.5) & 0.871 & 0.872 & 0.858--0.885 & 0.871 \\
 IndicBERT v2 (3 seeds, threshold 0.5) & 0.891 & 0.891 & 0.877--0.903 & 0.891 \\
-\textbf{Ensemble, option (b)} & \textbf{0.904} & \textbf{0.904} & \textbf{0.892--0.915} & \textbf{0.904} \\
-\midrule
+\textbf{Ensemble, option (b)} & \best{0.904} & \best{0.904} & \best{0.892--0.915} & \best{0.904} \\
 Paper: DistilBERT & 0.838 & 0.839 & -- & -- \\
 Paper: best LLM (Llama 3.1, few-shot) & 0.600 & 0.623 & -- & -- \\
-\bottomrule
-\end{tabular}
+\end{tblr}
 \end{table}
 
 \begin{itemize}
   \item The paper's 0.838 lies well below the confidence interval of the ensemble (0.892--0.915).
-  \item Leaving out the 47 untranslated headlines does not change the scores, so the result holds on the truly code-mixed headlines.
+  \item Leaving out the 47 untranslated headlines changes the scores by at most 0.002, so the result holds on the truly code-mixed headlines.
   \item The test F1 of the ensemble (0.904) is close to its OOF F1 (0.902), so the choices made on OOF data carried over to new data.
 \end{itemize}
 
-\textbf{Errors compared with the paper.}
+\textbf{Errors compared with the paper.} A model can make two kinds of error; Table~\ref{tab:errors} counts both.
+
 \begin{table}[H]
 \centering\small
-\caption{Confusion matrix on the test set (1,172 sarcastic and 1,172 non-sarcastic headlines). Precision and recall are for the sarcastic class.}
-\begin{tabular}{lcccccc}
-\toprule
-System & TP & FN & FP & TN & Precision & Recall \\
-\midrule
-Paper: DistilBERT & 909 & 263 & 115 & 1,057 & 0.888 & 0.776 \\
-Ensemble (option b) & 1,049 & 123 & 103 & 1,069 & 0.911 & 0.895 \\
-\bottomrule
-\end{tabular}
+\caption{Errors on the test set (2,344 headlines: 1,172 sarcastic and 1,172 not sarcastic).}\label{tab:errors}
+\begin{tblr}{colspec={lcc}, hlines={0.5pt,rulegray}, vlines={0.5pt,rulegray}, row{1}={font=\bfseries}, rowsep=1.5pt}
+Type of error & Paper: DistilBERT & Ensemble (option b) \\
+Sarcastic headline called not sarcastic (missed) & 263 & \best{123} \\
+Not-sarcastic headline called sarcastic (false alarm) & 115 & \best{103} \\
+Total errors & 378 & \best{226} \\
+Correct headlines & 1,966 & \best{2,118} \\
+Accuracy (correct / 2,344) & 0.839 & \best{0.904} \\
+\end{tblr}
 \end{table}
 
-The largest gain is in recall: the ensemble misses 123 sarcastic headlines instead of 263, and it also makes slightly fewer false alarms (103 instead of 115).
+The largest gain is in the missed sarcastic headlines: 123 instead of 263, so the model now finds 89.5\% of the sarcastic headlines instead of 77.6\% (recall). It also makes slightly fewer false alarms: 103 instead of 115. Accuracy counts both kinds of error, which is why it is 0.904 and not higher.
 
 \subsection{Is the gain real? Paired bootstrap}
 To compare two systems fairly, both were scored on the same 1,000 bootstrap resamples of the test set, and I looked at the difference in F1 on each resample.
@@ -433,52 +416,33 @@ To compare two systems fairly, both were scored on the same 1,000 bootstrap resa
 \begin{table}[H]
 \centering\small
 \caption{Ensemble minus another system: test macro F1 on the same bootstrap resamples.}
-\begin{tabular}{lccc}
-\toprule
+\begin{tblr}{colspec={lccc}, hlines={0.5pt,rulegray}, vlines={0.5pt,rulegray}, row{1}={font=\bfseries}, rowsep=1.5pt}
 Ensemble compared with & Mean difference & 95\% CI of the difference & Ensemble higher in \\
-\midrule
 DistilBERT (my run) & +0.073 & +0.056 to +0.087 & 100\% of resamples \\
 XLM-R (3 seeds) & +0.052 & +0.041 to +0.064 & 100\% \\
 mDeBERTa-v3 (3 seeds) & +0.032 & +0.022 to +0.043 & 100\% \\
 IndicBERT v2 (3 seeds) & +0.013 & +0.004 to +0.022 & 99.7\% \\
-\bottomrule
-\end{tabular}
+\end{tblr}
 \end{table}
 
-Every interval is above zero, so the ensemble is better than each single model, not only by chance on this test set. The gain over the best single model, IndicBERT~v2, is small (1.3 points) but consistent.
+Every interval is above zero, so the gain holds across resamples of the test set. The gain over IndicBERT~v2, the single model with the highest test F1, is small (1.3 points) but consistent.
 
-\textbf{Where the gain comes from.} On the OOF data, combining the three models raises F1 from 0.878 (best single model) to 0.889, and moving the threshold from 0.5 to 0.33 raises it further to 0.902.
+\textbf{Where the gain comes from.} On the OOF data, combining the three models raises F1 from 0.878 (mDeBERTa-v3 and IndicBERT~v2, tied) to 0.889, and moving the threshold from 0.5 to 0.33 raises it further to 0.902.
 
 % =====================================================================
-\section{Comparison with the paper}
+\section{Conclusion}
 
-\begin{table}[H]
-\centering\small
-\caption{Summary on the Hinglish test set.}
-\begin{tabular}{lcc}
-\toprule
-System & Macro F1 & Difference from the paper's DistilBERT \\
-\midrule
-Paper: best LLM (Llama 3.1, few-shot) & 0.600 & $-23.8$ \\
-Paper: DistilBERT & 0.838 & -- \\
-My run of DistilBERT & 0.831 & $-0.7$ \\
-Best single model: IndicBERT v2 (3 seeds) & 0.891 & $+5.3$ \\
-\textbf{Ensemble of 3 multilingual models} & \textbf{0.904} & $\mathbf{+6.5}$ \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-\textbf{Conclusion.} Multilingual encoders detect sarcasm in this Hinglish data clearly better than DistilBERT and far better than the LLMs in the paper. Four things contributed: (1) models whose tokenizers keep the Devanagari text; (2) the paper's two-stage training, which I kept and confirmed (Section~\ref{sec:e2}); (3) averaging over seeds and over models; and (4) a decision threshold chosen on validation data.
+Multilingual encoders detect sarcasm in this Hinglish data clearly better than DistilBERT and far better than the LLMs in the paper: the ensemble reaches macro F1 0.904, against 0.838 for the paper's DistilBERT and 0.600 for its best LLM (Table~\ref{tab:main}). Four things contributed: (1) multilingual models instead of the English-only DistilBERT; (2) the paper's two-stage training, which I kept and confirmed (Section~\ref{sec:e2}); (3) averaging over seeds and over models; and (4) a decision threshold chosen on validation data.
 
 % =====================================================================
 \section{Limitations and differences from the paper}\label{sec:limits}
 \begin{itemize}
   \item \textbf{Training settings.} I did not use the paper's DistilBERT settings (learning rate $10^{-3}$, 100 epochs, batch size 32). My DistilBERT run is 0.7 points below the paper's.
-  \item \textbf{Model size.} I used base-size models only. Larger models such as XLM-R large did not fit the free GPUs within my time.
+  \item \textbf{Model size.} I used base-size models only; I did not try larger models such as XLM-R large.
   \item \textbf{Tuning.} I tried only three learning rates, with one seed. For IndicBERT~v2 the best value ($3\times10^{-5}$) is at the edge of the range, so $5\times10^{-5}$ may be better. The test of the English stage (Section~\ref{sec:e2}) used one seed.
   \item \textbf{Test set.} There is one test set of 2,344 headlines. The bootstrap interval covers the sampling of this test set, not every source of variation.
-  \item \textbf{Hardware.} Runs were made on three machines (laptop, Colab, Kaggle) with the same code and library versions. Small numeric differences between GPUs are possible.
-  \item \textbf{Data.} The Hinglish text was generated by an LLM from English headlines. Results on Hinglish written by people may be different. 47 test headlines were not translated; the scores do not change without them.
+  \item \textbf{Hardware.} Runs were made on three machines (laptop, Colab, Kaggle) with the same code. Small numeric differences between GPUs are possible.
+  \item \textbf{Data.} The Hinglish text was generated by an LLM from English headlines. Results on Hinglish written by people may be different. 47 test headlines were not translated; the scores change by at most 0.002 without them.
   \item \textbf{Saved models.} The 45 trained networks (about 1~GB each) were not kept. Their predictions are saved in \texttt{results/}, and every model can be trained again with the code.
 \end{itemize}
 
@@ -486,33 +450,7 @@ Best single model: IndicBERT v2 (3 seeds) & 0.891 & $+5.3$ \\
 \section{Code and how to reproduce}
 The code is at \url{\repourl}.
 
-\begin{table}[H]
-\centering\small
-\begin{tabularx}{\linewidth}{lL}
-\toprule
-File & What it does \\
-\midrule
-\texttt{notebooks/01\_data\_checks.ipynb} & Data checks of Section~\ref{sec:data} \\
-\texttt{src/prepare\_data.py} & Cleaning, leakage removal and the 5 folds; writes \texttt{data/processed/} \\
-\texttt{configs/config.yaml} & Training settings \\
-\texttt{src/train.py} & Two-stage training and 5-fold validation for one model; options \texttt{--lr}, \texttt{--seed}, \texttt{--no\_english} \\
-\texttt{src/download\_models.py} & Downloads the five models in advance \\
-\texttt{src/ensemble.py} & Seed averaging, ensemble, threshold, bootstrap; writes \texttt{results/final\_results.csv} \\
-\texttt{results/} & Saved predictions and summary of every run \\
-\bottomrule
-\end{tabularx}
-\end{table}
-
-\noindent\begin{minipage}{\linewidth}
-\begin{verbatim}
-python src/prepare_data.py
-python src/train.py --model microsoft/mdeberta-v3-base
-python src/train.py --model ai4bharat/IndicBERTv2-MLM-only --lr 3e-5 --seed 7
-python src/ensemble.py
-\end{verbatim}
-\end{minipage}
-
-The data files are not in the repository; they can be downloaded from the dataset page~\cite{dataset}.
+Its \texttt{README.md} lists every file and gives the command for every run. \texttt{python src/ensemble.py} reproduces all the ensemble results from the saved predictions, without training. The data files are not in the repository; they can be downloaded from the dataset page~\cite{dataset}.
 
 % =====================================================================
 \small
@@ -533,7 +471,6 @@ The data files are not in the repository; they can be downloaded from the datase
 \bibitem{reimers} N.~Reimers and I.~Gurevych. Reporting Score Distributions Makes a Difference: Performance Study of LSTM-networks for Sequence Tagging. EMNLP 2017.
 \bibitem{dodge} J.~Dodge et al. Fine-Tuning Pretrained Language Models: Weight Initializations, Data Orders, and Early Stopping. arXiv:2002.06305, 2020.
 \bibitem{deepens} B.~Lakshminarayanan, A.~Pritzel and C.~Blundell. Simple and Scalable Predictive Uncertainty Estimation using Deep Ensembles. NeurIPS 2017.
-\bibitem{wolpert} D.~H.~Wolpert. Stacked Generalization. Neural Networks 5(2), 1992.
 \bibitem{lipton} Z.~C.~Lipton, C.~Elkan and B.~Naryanaswamy. Optimal Thresholding of Classifiers to Maximize F1 Measure. ECML PKDD 2014.
 \bibitem{efron} B.~Efron and R.~J.~Tibshirani. An Introduction to the Bootstrap. Chapman \& Hall, 1993.
 \end{thebibliography}

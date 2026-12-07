@@ -13,7 +13,7 @@ Hinglish test set (2,344 headlines):
 | Best LLM in the paper (Llama 3.1, few-shot) | 0.600 | 0.623 |
 | DistilBERT in the paper | 0.838 | 0.839 |
 | DistilBERT, my run of the same model | 0.831 | 0.831 |
-| Best single model: IndicBERT v2 (3 seeds) | 0.891 | 0.891 |
+| Single model with the highest test F1: IndicBERT v2 (3 seeds) | 0.891 | 0.891 |
 | **Ensemble: mDeBERTa-v3 + IndicBERT v2 + XLM-R (3 seeds each)** | **0.904** | **0.904** |
 
 How the models were trained:
@@ -62,7 +62,7 @@ On Linux or macOS, activate with `source .venv/bin/activate`. For GPU training, 
 python src/ensemble.py
 ```
 
-**Train everything again.** First prepare the data, then train the runs that the ensemble uses. Each run takes about 9–13 minutes on a 16 GB GPU (NVIDIA T4).
+**Train everything again.** First prepare the data, then train the runs that the ensemble uses. The multilingual models need a GPU with more than 4 GB of memory (I used a 16 GB NVIDIA T4 on Google Colab and Kaggle).
 
 ```
 python src/prepare_data.py
@@ -84,4 +84,4 @@ python src/train.py --model xlm-roberta-base --seed 123
 python src/ensemble.py
 ```
 
-Each training run saves its predictions in `results/`. The trained models are not saved, to keep the disk use small.
+Each training run saves its predictions in `results/`. The trained fold models are not saved, to keep the disk use small.
