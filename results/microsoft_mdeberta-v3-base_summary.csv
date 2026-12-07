@@ -1,0 +1,2 @@
+model,fold_f1_mean,fold_f1_std,fold_0_f1,fold_1_f1,fold_2_f1,fold_3_f1,fold_4_f1,test_macro_f1,test_accuracy,max_length,batch_size,learning_rate,epochs_english,epochs_hinglish,seed
+microsoft/mdeberta-v3-base,0.879860915444505,0.0106187136381257,0.8794082927549063,0.8903397501715096,0.8662407407407408,0.8902906839867607,0.8730251095686068,0.8744510138454651,0.875,64,16,2e-05,2,3,42

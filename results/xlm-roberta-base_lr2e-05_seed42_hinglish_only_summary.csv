@@ -1,0 +1,2 @@
+model,fold_f1_mean,fold_f1_std,fold_0_f1,fold_1_f1,fold_2_f1,fold_3_f1,fold_4_f1,test_macro_f1,test_accuracy,max_length,batch_size,learning_rate,epochs_english,epochs_hinglish,seed,english_stage
+xlm-roberta-base,0.7671917098984684,0.031116152321942623,0.7487285538498969,0.7993461610311975,0.7843910203024078,0.7811158798283262,0.7223769344805132,0.7888009845288326,0.7901023890784983,64,16,2e-05,2,3,42,False

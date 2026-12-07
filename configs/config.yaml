@@ -1,0 +1,10 @@
+# Training settings used by src/train.py
+# The model name is not set here. It is given in the terminal:
+#   python src/train.py --model distilbert-base-uncased
+
+max_length: 64          # max tokens per headline (95% of headlines have 20 words or fewer)
+batch_size: 16          # headlines per training step (fits a 4 GB GPU)
+learning_rate: 2.0e-5   # write 2.0e-5, not 2e-5: YAML reads 2e-5 as text
+epochs_english: 2       # Stage 1: passes over the English data (train.csv)
+epochs_hinglish: 3      # Stage 2: passes over the Hinglish data (finetune.csv) in each fold
+seed: 42                # same seed gives the same result on every run

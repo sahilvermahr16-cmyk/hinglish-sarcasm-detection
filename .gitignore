@@ -1,0 +1,17 @@
+# Python environment
+.venv/
+__pycache__/
+*.pyc
+
+# Data and model files (too large or not ours to upload)
+data/
+models/
+checkpoints/
+
+# Secrets
+.env
+
+# Editor and OS files
+.vscode/
+.ipynb_checkpoints/
+Thumbs.db

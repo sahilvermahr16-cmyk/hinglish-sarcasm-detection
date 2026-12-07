@@ -1,0 +1,2 @@
+model,fold_f1_mean,fold_f1_std,fold_0_f1,fold_1_f1,fold_2_f1,fold_3_f1,fold_4_f1,test_macro_f1,test_accuracy,max_length,batch_size,learning_rate,epochs_english,epochs_hinglish,seed
+google/muril-base-cased,0.8587495356633152,0.02509020232144489,0.8400566498815165,0.8880921658986175,0.8363189322093432,0.8838119863329947,0.8454679439941046,0.8463018385490884,0.8472696245733788,64,16,2e-05,2,3,42

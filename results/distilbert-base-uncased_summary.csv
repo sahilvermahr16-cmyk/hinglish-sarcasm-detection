@@ -1,0 +1,2 @@
+model,fold_f1_mean,fold_f1_std,fold_0_f1,fold_1_f1,fold_2_f1,fold_3_f1,fold_4_f1,test_macro_f1,test_accuracy,max_length,batch_size,learning_rate,epochs_english,epochs_hinglish,seed
+distilbert-base-uncased,0.8226376220725401,0.01653847443060325,0.8244038884812912,0.845381304491778,0.8065783648170012,0.8302461877556291,0.8065783648170012,0.8309984706139393,0.8310580204778157,64,16,2e-05,2,3,42

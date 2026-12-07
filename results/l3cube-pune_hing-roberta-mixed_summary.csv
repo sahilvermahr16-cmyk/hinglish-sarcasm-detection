@@ -1,0 +1,2 @@
+model,fold_f1_mean,fold_f1_std,fold_0_f1,fold_1_f1,fold_2_f1,fold_3_f1,fold_4_f1,test_macro_f1,test_accuracy,max_length,batch_size,learning_rate,epochs_english,epochs_hinglish,seed
+l3cube-pune/hing-roberta-mixed,0.8606390994181574,0.017714609143257634,0.8383299868448384,0.8776728475908182,0.8557388865529717,0.8797197640117994,0.8517340120903595,0.8700312548334097,0.8703071672354948,64,16,2e-05,2,3,42

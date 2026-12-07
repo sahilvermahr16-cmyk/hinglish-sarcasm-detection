@@ -1,0 +1,9 @@
+split,step,rows_before,rows_after,removed
+test,clean text (no rows removed),2344,2344,0
+finetune,drop empty text,2342,2341,1
+finetune,drop duplicate headlines,2341,2340,1
+finetune,drop headlines found in test,2340,2332,8
+train,drop empty text,18760,18760,0
+train,drop duplicate headlines,18760,18690,70
+train,drop headlines found in test,18690,18674,16
+train,drop headlines found in finetune,18674,18665,9

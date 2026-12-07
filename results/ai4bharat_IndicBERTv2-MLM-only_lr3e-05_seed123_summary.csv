@@ -1,0 +1,2 @@
+model,fold_f1_mean,fold_f1_std,fold_0_f1,fold_1_f1,fold_2_f1,fold_3_f1,fold_4_f1,test_macro_f1,test_accuracy,max_length,batch_size,learning_rate,epochs_english,epochs_hinglish,seed,english_stage
+ai4bharat/IndicBERTv2-MLM-only,0.8710165365029295,0.01723702887400601,0.8842148760330579,0.8882775119617226,0.8603291418242518,0.875389580451821,0.8468715722437947,0.8755842045215145,0.8758532423208191,64,16,3e-05,2,3,123,True
