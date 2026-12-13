@@ -1,0 +1,4 @@
+step,rows_before,rows_after,removed
+drop empty sentences,9087,9087,0
+drop label conflicts (163 sentences),9087,8705,382
+drop duplicate sentences,8705,8414,291
